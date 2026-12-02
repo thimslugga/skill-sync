@@ -58,5 +58,5 @@ lock:
 
 # Remove caches and bytecode
 clean:
-    rm -rf .ruff_cache .pytest_cache .pyrefly_cache .rumdl_cache .mypy_cache .hypothesis .coverage htmlcov
+    rm -rf .ruff_cache .pytest_cache .pyrefly_cache .ryl_cache .rumdl_cache .mypy_cache .hypothesis .coverage htmlcov
     find . -name __pycache__ -not -path './.venv/*' -prune -exec rm -rf {} +
