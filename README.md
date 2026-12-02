@@ -4,11 +4,11 @@ Keep every agent's skills folder in sync with one central folder.
 
 `skill-sync` keeps one symlink per skill in each agent's skills folder
 (`~/.claude/skills`, `~/.kiro/skills`, `~/.agents/skills`, and so on), all pointing
-into a single source folder. A skill is a directory that contains a `SKILL.md`.
+into the same source folder. A skill is a directory that contains a `SKILL.md`.
 Add, rename, or delete a skill in the source, run `skill-sync`, and every agent
 sees the change.
 
-It is a single Python file. It needs Python 3.12 or later and nothing else.
+The CLI is one Python file and requires only Python 3.12 or later.
 
 ## Why per-skill links
 
@@ -95,8 +95,8 @@ A link is **managed** only if it is a symlink that points into the source folder
   or deleted. They are reported as `conflict` so you can clean them up yourself.
 - If a target folder is itself a symlink to the whole source folder, it is skipped
   with a warning. Replace it with a real directory so per-skill links can exist.
-- Links are swapped atomically (a temporary link is renamed over the real name),
-  so an agent never sees a missing skill during a sync.
+- To replace a link, `sync` atomically renames a temporary symlink over the old
+  one. During replacement, agents see either the old link or the new one.
 - An unmanaged file, directory, or symlink at the temporary path is reported as
   a conflict and preserved. Managed temporary links are pruned before link swaps.
 
@@ -112,8 +112,8 @@ conflict ~/.agents/skills/other  (real file or directory in the way)
 
 `validate` (and every `sync`, as warnings) checks each skill:
 
-- `name` is present, matches the folder name, uses lowercase letters, digits and
-  single hyphens, and is at most 64 characters.
+- `name` is required and must match the folder name. Use up to 64 characters:
+  lowercase letters and digits, with single hyphens between groups.
 - `description` is present and at most 1024 characters.
 - `compatibility`, if present, is at most 500 characters.
 
@@ -121,11 +121,11 @@ A frontmatter key outside the spec (`name`, `description`, `license`,
 `allowed-tools`, `metadata`, `compatibility`) is only a warning. `--strict` does not
 exclude a skill for it.
 
-A skill that fails a check is skipped: `sync` warns, does not link it, and prunes
-any link it already has. Set `strict = false` or pass `--no-strict` to link it anyway.
+By default, `sync` warns and skips a skill that fails validation. It removes any
+managed links for that skill. Set `strict = false` or pass `--no-strict` to link it anyway.
 
-The frontmatter reader is a small scalar and block-scalar parser, not a full YAML
-parser. This keeps the script free of dependencies.
+The frontmatter reader supports only scalars and block scalars. It uses the
+Python standard library.
 
 ## Git pull
 
@@ -178,11 +178,13 @@ skill-sync watch --interval 60
 The interval must be finite and greater than zero. Use `--dry-run watch` to
 preview each pass without pulling or changing skill links.
 
-A file lock in `$XDG_RUNTIME_DIR/skill-sync/lock` stops a timer run and `watch`
-from syncing at the same time. Without an absolute `$XDG_RUNTIME_DIR`, the lock
-lives under a private `skill-sync-<uid>` directory in the system temporary
-folder. This is the normal default on macOS and needs no environment setup.
-Other platforms warn when using this fallback; relative values warn everywhere.
+A file lock prevents concurrent syncs from a timer and `watch`. If
+`$XDG_RUNTIME_DIR` is an absolute path, `sync` stores the lock at
+`$XDG_RUNTIME_DIR/skill-sync/lock`. Otherwise it uses a private
+`skill-sync-<uid>` directory in the system temporary folder.
+
+On macOS, you can leave `XDG_RUNTIME_DIR` unset. Other platforms warn when it
+is unset. A relative path triggers a warning on every platform.
 
 ## Development
 
@@ -197,8 +199,14 @@ uv run just check        # lint, format check, types and tests together
 uv run just dry-run      # dry run against config.example.toml
 ```
 
+Run `prek install` once per clone to enable the Git hooks. Vale checks new
+commit messages against Conventional Commits. Before a push, Vale checks
+`README.md` and `AGENTS.md` when either document, `.vale.ini`, or the
+[project vocabulary](.github/styles/config/vocabularies/SkillSync/accept.txt) changes.
+The first check downloads the pinned Vale styles.
+
 Tests are in `tests/test_skill_sync.py`. They call `main([...])` against a
 temporary directory with `HOME` and `XDG_*` redirected, and fake `git` by
 patching `subprocess.run`.
 
-The script must stay stdlib-only. Do not add runtime dependencies.
+Use only the Python standard library at runtime.

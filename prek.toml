@@ -4,7 +4,7 @@
 #:tombi toml-version = "v1.1.0"
 
 fail_fast = true
-default_install_hook_types = ["pre-push"]
+default_install_hook_types = ["commit-msg", "pre-push"]
 
 [update]
 cooldown_days = 3
@@ -14,18 +14,37 @@ freeze = true
 repo = "https://github.com/astral-sh/ruff-pre-commit"
 rev = "v0.17.6"  # Ruff version.
 hooks = [
-  { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"] },
-  { id = "ruff-format", types_or = ["python", "pyi", "markdown"] },
+  { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"], stages = ["pre-push"] },
+  { id = "ruff-format", types_or = ["python", "pyi", "markdown"], stages = ["pre-push"] },
 ]
 
 [[repos]]
 repo = "https://github.com/crate-ci/typos"
 rev = "276087d9a4f06398b3e04825487805e2d7375888"  # frozen: v1.52.2
-hooks = [{ id = "typos" }]
+hooks = [{ id = "typos", stages = ["pre-push"] }]
 
 [[repos]]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
 rev = "1066584123cce44a99b4818c2b2c4a7e732ff8e9"  # frozen: v1.11.3
 hooks = [
-  { id = "tombi-format", args = ["--offline"], files = '\.toml$' },
+  { id = "tombi-format", args = ["--offline"], files = '\.toml$', stages = ["pre-push"] },
 ]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "vale-docs"
+name = "Check project prose"
+language = "system"
+entry = "sh scripts/vale-hook.sh"
+files = '^(README\.md$|AGENTS\.md$|\.vale\.ini$|\.github/styles/config/vocabularies/SkillSync/)'
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "vale-commit-msg"
+name = "Check commit message"
+language = "system"
+entry = "sh scripts/vale-hook.sh"
+stages = ["commit-msg"]

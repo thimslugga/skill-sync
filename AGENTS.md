@@ -1,10 +1,8 @@
 # AGENTS.md - Guidance for AI agents
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## What this is
 
-`skill_sync.py` is a single-file, stdlib-only Python 3.12+ CLI that keeps agent skill folders (`~/.agents/skills`, `~/.claude/skills`, `~/.kiro/skills`) in sync with one central source folder by maintaining **one symlink per skill** (a skill = a directory containing `SKILL.md`). The file is executable via a `uv run --script` shebang with `dependencies = []` — do not add third-party runtime dependencies.
+`skill_sync.py` is a single-file, stdlib-only Python 3.12+ CLI that keeps agent skill folders (`~/.agents/skills`, `~/.claude/skills`, `~/.kiro/skills`) in sync with one central source folder by maintaining **one symlink per skill** (a skill = a directory containing `SKILL.md`). The script uses a `uv run --script` shebang. Keep `dependencies = []` in its script metadata.
 
 ## Commands
 
@@ -16,20 +14,32 @@ uv run pyrefly check                                    # strict preset, untyped
 ./skill_sync.py -n -c config.example.toml sync           # dry run against the example config
 ```
 
-`pyproject.toml` is a ruff/pyrefly/pytest profile plus a `dev` dependency group (no build backend; `[project]` exists only to pin `requires-python`). Ruff `select` is broad; `D`, `ANN`, `T201` are ignored (print is the real output), max mccabe complexity is 12. Where a rule must be suppressed, the existing style is `# noqa: CODE  # reason`.
+`pyproject.toml` configures Ruff, pyrefly and pytest and lists the `dev` dependencies. The `[project]` table sets `requires-python`. The project has no build backend. Ruff enables a broad rule set and ignores `D`, `ANN` and `T201` (the CLI uses `print` for output). The McCabe complexity limit is 12. Where a rule must be suppressed, the existing style is `# noqa: CODE  # reason`.
 
 ## Architecture
 
 Pipeline in `skill_sync.py`: **discover → validate/select → plan → apply**, with `main()` dispatching `sync | status | validate | watch`.
 
-- **Plan/apply separation.** `build_plan` produces immutable `Action(kind, link, dest, detail)` objects (`Kind`: OK/CREATE/REPLACE/PRUNE/CONFLICT) without touching disk. `sync` applies them; `status` and `--dry-run` just print them. New behaviors should be expressed as new planning logic, not side effects in apply.
-- **Ownership rule (the core invariant).** A link in a target is *managed* only if it is a symlink pointing into the source folder (`is_managed`, which checks both lexical and resolved paths to handle `/var/home` vs `/home` aliasing). Real files/dirs and foreign symlinks are never modified or deleted — they surface as `CONFLICT`. Pruning only ever removes managed links (including dangling ones and leftover `.skill-sync-tmp` links).
+- **Plan/apply separation.** `build_plan` produces immutable `Action(kind, link, dest, detail)` objects (`Kind`: OK/CREATE/REPLACE/PRUNE/CONFLICT) without changing files. `sync` applies the plan. `status` and `--dry-run` report the planned actions. Add new behavior to the planner.
+- **Ownership rule (the core invariant).** A link in a target is *managed* only if it is a symlink pointing into the source folder (`is_managed`, which checks both lexical and resolved paths to handle `/var/home` vs `/home` aliasing). If a real file, directory, or foreign symlink blocks a planned link, report `CONFLICT` and leave that path untouched. Pruning only ever removes managed links (including dangling ones and leftover `.skill-sync-tmp` links).
 - **Atomic link swaps.** `apply_action` creates a temp symlink (`TMP_SUFFIX`) then `replace()`s it over the real name.
 - **Whole-folder symlink targets** (target itself symlinks to source) are skipped with a warning in `plan_target`, since per-skill links can't be created there.
 - **Frontmatter parsing is intentionally not YAML.** `read_frontmatter` is a minimal scalar/block-scalar reader to stay stdlib-only; `validate_skill` checks name (matches folder, `NAME_RE`, ≤64), description (≤1024) and compatibility (≤500). `unknown_fields` reports keys outside the spec as warnings only, never as errors. `strict` (on by default; `--no-strict` / `strict = false` turns it off) excludes invalid skills from the plan, which prunes their links.
 - **Config precedence:** defaults < `$XDG_CONFIG_HOME/skill-sync/config.toml` < CLI flags (`resolve_config`). The config file is type-checked and unknown keys are an error. Boolean options use `BooleanOptionalAction` with `default=None` so "unset" is distinguishable from `False`.
-- **Concurrency/failure:** `sync_lock` is an `flock` on `<runtime_dir()>/skill-sync/lock` (timer vs. `watch`). `runtime_dir()` follows the XDG Base Directory spec: absolute `$XDG_RUNTIME_DIR`, else (relative or unset, with a warning) a verified-private `$TMPDIR/skill-sync-<uid>` dir. The temp symlinks used for atomic swaps deliberately live in the target folder, not the runtime dir, since `rename` must stay on one filesystem. `git_pull` (via `run_git`, `check=False`, `GIT_TERMINAL_PROMPT=0` so unattended runs never hang on credentials) first checks the source is in a work tree with an upstream; if not, it skips at INFO level since local-only skills are a normal setup. A pull that is attempted and fails or times out only warns; sync continues with what's on disk.
-- **Exit codes:** 0 ok/in sync, 1 drift/invalid skills/failed actions, 2 config or usage error (`SkillSyncError`), 3 (`EXIT_CONFLICT`) only conflicts remain (unmanaged path in the way; `sync` and `status`, 1 takes precedence).
+- **Locking.** `sync_lock` uses `flock` on `<runtime_dir()>/skill-sync/lock` to serialize timer and `watch` syncs. Atomic swaps use temporary symlinks in the target folder because `rename` requires both paths to be on the same filesystem.
+- **Runtime directory.** Following the [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/latest/), `runtime_dir()` uses an absolute `$XDG_RUNTIME_DIR`. Otherwise it uses `skill-sync-<uid>` under the system temporary directory after verifying the directory is private and owned by the current user. Warn if the value is relative, or if it is unset on a platform other than macOS.
+- **Pulling from an upstream branch.** `git_pull` skips the pull and logs at INFO if the source is outside a work tree or the branch has no upstream. `run_git` uses `check=False` and sets `GIT_TERMINAL_PROMPT=0` to prevent credential prompts. If a pull fails or times out, `sync` logs a warning and continues with the files on disk.
+
+### Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | Success or already in sync. |
+| 1 | Drift in `status`, invalid skills in `validate`, or a failed action in `sync`. |
+| 2 | Configuration or usage error, including `SkillSyncError`. |
+| 3 (`EXIT_CONFLICT`) | In `sync` or `status`, only conflicts remain. An unmanaged path blocks a planned link. |
+
+Code 1 takes precedence over code 3.
 
 ## Tests
 
