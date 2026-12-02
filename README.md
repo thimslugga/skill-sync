@@ -19,11 +19,13 @@ deep into a linked bundle. One symlink per skill works everywhere.
 ## Install
 
 ```bash
-install -m 755 skill_sync.py ~/.local/bin/skill-sync
+curl -fsSL https://raw.githubusercontent.com/thimslugga/skill-sync/main/scripts/install.sh | sh
 ```
 
-The file starts with a `uv run --script` shebang, so `uv` runs it with a suitable
-Python. Without `uv`, run it with `python3 skill-sync` (3.12 or later).
+From a checkout, run `./scripts/install.sh` to install the local copy. Both
+commands install to `~/.local/bin/skill-sync`. Set `INSTALL_DIR` to choose
+another directory. The installer uses `uv` if available. Otherwise it sets
+the installed script to run with `python3` (3.12 or later).
 
 ## Quick start
 
