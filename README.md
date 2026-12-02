@@ -61,7 +61,7 @@ Python. Without `uv`, run it with `python3 skill-sync` (3.12 or later).
 | `-t, --target DIR`             | Agent skills folder. Repeat for several.                       |
 | `--pull / --no-pull`           | Run `git pull --ff-only` in the source before syncing.         |
 | `--relative / --no-relative`   | Write relative symlinks instead of absolute ones.              |
-| `--strict / --no-strict`       | Do not link skills that fail validation, and prune their links. |
+| `--strict / --no-strict`       | Skip skills that fail validation and prune their links (on by default). |
 | `-n, --dry-run`                | Show changes only.                                             |
 | `--interval SECONDS`           | Time between passes for `watch`.                               |
 | `-v, --verbose` / `-q, --quiet` | Also show unchanged links / show only warnings and errors.     |
@@ -78,7 +78,7 @@ built-in defaults, then `$XDG_CONFIG_HOME/skill-sync/config.toml`
 | `targets`  | list of strings | `~/.agents/skills`                                         |
 | `pull`     | boolean         | `false`                                                     |
 | `relative` | boolean         | `false`                                                     |
-| `strict`   | boolean         | `false`                                                     |
+| `strict`   | boolean         | `true`                                                      |
 
 Paths may use `~` and `$VARS`. Unknown keys and wrong types are errors.
 
@@ -120,6 +120,9 @@ conflict ~/.agents/skills/other  (real file or directory in the way)
 A frontmatter key outside the spec (`name`, `description`, `license`,
 `allowed-tools`, `metadata`, `compatibility`) is only a warning. `--strict` does not
 exclude a skill for it.
+
+A skill that fails a check is skipped: `sync` warns, does not link it, and prunes
+any link it already has. Set `strict = false` or pass `--no-strict` to link it anyway.
 
 The frontmatter reader is a small scalar and block-scalar parser, not a full YAML
 parser. This keeps the script free of dependencies.

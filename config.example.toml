@@ -15,4 +15,4 @@ targets = [
 
 pull = false        # git pull --ff-only in the source before each sync
 relative = false   # absolute links survive moving the target folders
-strict = false     # true = don't link skills whose SKILL.md fails validation
+strict = true      # false = link skills even if their SKILL.md fails validation

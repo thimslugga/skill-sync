@@ -113,7 +113,7 @@ class Config:
     targets: tuple[Path, ...]
     pull: bool = False
     relative: bool = False
-    strict: bool = False
+    strict: bool = True
 
 
 # --------------------------------------------------------------------------
@@ -289,7 +289,7 @@ def plan_target(target: Path, skills: dict[str, Path], cfg: Config) -> list[Acti
 
 
 def select_skills(cfg: Config) -> dict[str, Path]:
-    """Discover skills, warn about invalid ones, and drop them in strict mode."""
+    """Discover skills, warn about invalid ones, and drop them unless strict is off."""
     selected: dict[str, Path] = {}
     for name, path in discover_skills(cfg.source).items():
         problems = validate_skill(name, path)
@@ -298,7 +298,7 @@ def select_skills(cfg: Config) -> dict[str, Path]:
         for key in unknown_fields(path):
             log.warning("%s: unknown frontmatter field '%s'", name, key)
         if problems and cfg.strict:
-            log.warning("%s: excluded (--strict)", name)
+            log.warning("%s: skipped (invalid; --no-strict links it anyway)", name)
             continue
         selected[name] = path
     return selected
@@ -587,16 +587,16 @@ def resolve_config(args: argparse.Namespace) -> Config:
         raise SkillSyncError(msg)
     targets = args.target or file_cfg.get("targets") or list(DEFAULT_TARGETS)
 
-    def pick(name: str) -> bool:
+    def pick(name: str, *, default: bool = False) -> bool:
         cli = getattr(args, name)
-        return bool(file_cfg.get(name, False)) if cli is None else bool(cli)
+        return bool(file_cfg.get(name, default)) if cli is None else bool(cli)
 
     return Config(
         source=expand(source),
         targets=tuple(dict.fromkeys(expand(t) for t in targets)),
         pull=pick("pull"),
         relative=pick("relative"),
-        strict=pick("strict"),
+        strict=pick("strict", default=True),
     )
 
 
@@ -634,7 +634,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="do not link skills that fail validation (and prune their links)",
+        help="skip skills that fail validation and prune their links (default: on)",
     )
     parser.add_argument("-n", "--dry-run", action="store_true", help="show changes only")
     parser.add_argument(

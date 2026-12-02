@@ -256,13 +256,24 @@ def test_whole_dir_symlink_target_is_skipped(
     assert "whole source folder" in caplog.text
 
 
-def test_strict_excludes_invalid_and_prunes_their_links(env: dict[str, Path]) -> None:
+def test_invalid_skill_is_skipped_by_default_and_its_link_pruned(
+    env: dict[str, Path], caplog: pytest.LogCaptureFixture
+) -> None:
     make_skill(env["source"], "broken", declared="not-broken")
-    run(env)
+    run(env, "--no-strict")
     assert (env["claude"] / "broken").is_symlink()
-    run(env, "--strict")
+    run(env)
     assert not (env["claude"] / "broken").exists()
     assert (env["claude"] / "pr-review").is_symlink()
+    assert "broken: skipped" in caplog.text
+
+
+def test_config_strict_false_links_invalid_skills(env: dict[str, Path], tmp_path: Path) -> None:
+    make_skill(env["source"], "broken", declared="not-broken")
+    cfg = tmp_path / "lenient.toml"
+    cfg.write_text(f'source = "{env["source"]}"\ntargets = ["{env["claude"]}"]\nstrict = false\n')
+    assert ss.main(["-c", str(cfg), "sync"]) == 0
+    assert (env["claude"] / "broken").is_symlink()
 
 
 def test_dry_run_changes_nothing(env: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
