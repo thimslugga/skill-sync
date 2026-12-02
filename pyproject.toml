@@ -13,16 +13,44 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "pyrefly>=1.4,<2",
-    "pytest>=9",
-    "rumdl>=0.3,<0.4",
-    "ruff>=0.17,<0.18",
+  "just-bin>=1.59.0",
+  "pyrefly>=1.4,<2",
+  "pytest>=9",
+  "ruff>=0.17,<0.18",
+  "rumdl>=0.3,<0.4",
+  "tombi==1.11.3",
 ]
 
-[tool.uv]
-package = false
-exclude-newer = "3 days"
-index-strategy = "first-index"
+# Docs: https://pyrefly.org/en/docs/configuration/
+[tool.pyrefly]
+required-version = ">=1.4,<2.0"
+preset = "strict"
+project-includes = ["skill_sync.py", "tests"]
+python-version = "3.12"
+use-ignore-files = true
+check-unannotated-defs = true
+infer-return-types = "checked"
+permissive-ignores = false
+min-severity = "warn"  # warnings also produce a non-zero exit
+
+[tool.pyrefly.errors]
+# Check typed code strictly without requiring annotations (mirrors ruff ANN ignore).
+implicit-any-parameter = false
+no-any-return = "error"
+redundant-cast = "error"
+unused-ignore = "error"
+
+[[tool.pyrefly.sub-config]]
+matches = "tests/**"
+
+[tool.pyrefly.sub-config.errors]
+implicit-any = "ignore"  # fixtures/mocks are often untyped
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
 
 [tool.ruff]
 line-length = 100
@@ -33,47 +61,59 @@ show-fixes = true
 [tool.ruff.lint]
 # Keep in sync with assets/pyproject.toml [tool.ruff.lint] select.
 select = [
-    "E", "W",   # pycodestyle
-    "F",        # pyflakes
-    "N",        # pep8-naming
-    "I",        # isort
-    "B",        # bugbear
-    "Q",        # flake8-quotes (formatter-conflicting codes ignored below)
-    "C4",       # comprehensions
-    "FA",       # future annotations
-    "DTZ",      # naive datetimes
-    "LOG",      # flake8-logging
-    "G",        # logging format (G004: no f-strings in logs)
-    "EM",       # exception messages
-    "S",        # bandit
-    "UP",       # pyupgrade
-    "SIM",      # simplify
-    "PTH",      # pathlib
-    "RET",      # returns
-    "ARG",      # unused arguments
-    "D",        # pydocstyle
-    "ANN",      # annotations
-    "TID",      # tidy imports / banned-api
-    "PGH",      # pygrep hooks (blanket noqa / type: ignore)
-    "RUF",      # ruff-specific
-    "C90",      # mccabe
-    "PL",       # pylint (includes PLE1205/PLE1206)
-    "EXE",      # executable/shebang
-    "PYI",      # stub files
-    "T20",      # print / breakpoint
-    "BLE",      # blind except
-    "TRY",      # exception anti-patterns
-    "ASYNC",    # blocking calls in async
-    "PT",       # pytest style
-    "ERA",      # commented-out code
-    "PERF",     # performance anti-patterns
+  "E",
+  "W",  # pycodestyle
+  "F",  # pyflakes
+  "N",  # pep8-naming
+  "I",  # isort
+  "B",  # bugbear
+  "Q",  # flake8-quotes (formatter-conflicting codes ignored below)
+  "C4",  # comprehensions
+  "FA",  # future annotations
+  "DTZ",  # naive datetimes
+  "LOG",  # flake8-logging
+  "G",  # logging format (G004: no f-strings in logs)
+  "EM",  # exception messages
+  "S",  # bandit
+  "UP",  # pyupgrade
+  "SIM",  # simplify
+  "PTH",  # pathlib
+  "RET",  # returns
+  "ARG",  # unused arguments
+  "D",  # pydocstyle
+  "ANN",  # annotations
+  "TID",  # tidy imports / banned-api
+  "PGH",  # pygrep hooks (blanket noqa / type: ignore)
+  "RUF",  # ruff-specific
+  "C90",  # mccabe
+  "PL",  # pylint (includes PLE1205/PLE1206)
+  "EXE",  # executable/shebang
+  "PYI",  # stub files
+  "T20",  # print / breakpoint
+  "BLE",  # blind except
+  "TRY",  # exception anti-patterns
+  "ASYNC",  # blocking calls in async
+  "PT",  # pytest style
+  "ERA",  # commented-out code
+  "PERF",  # performance anti-patterns
 ]
 ignore = [
-    # Conflict with / redundant under `ruff format`
-    "W191", "E111", "E114", "E117", "D206", "D300",
-    "Q000", "Q001", "Q002", "Q003", "Q004",
-    # One-off script relaxations (mirrors `scripts/check --script`)
-    "D", "ANN", "T201",
+  # Conflict with / redundant under `ruff format`
+  "W191",
+  "E111",
+  "E114",
+  "E117",
+  "D206",
+  "D300",
+  "Q000",
+  "Q001",
+  "Q002",
+  "Q003",
+  "Q004",
+  # One-off script relaxations (mirrors `scripts/check --script`)
+  "D",
+  "ANN",
+  "T201",
 ]
 fixable = ["ALL"]
 # Never auto-delete these; make a human look at them
@@ -119,9 +159,9 @@ known-first-party = ["skill_sync"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = [
-    "S101",     # assert is how pytest works
-    "PLR2004",  # magic values in assertions
-    "PLR0917",  # pytest fixtures arrive as positional args
+  "S101",  # assert is how pytest works
+  "PLR2004",  # magic values in assertions
+  "PLR0917",  # pytest fixtures arrive as positional args
 ]
 
 [tool.ruff.format]
@@ -130,33 +170,7 @@ indent-style = "space"
 docstring-code-format = true
 docstring-code-line-length = "dynamic"
 
-# Docs: https://pyrefly.org/en/docs/configuration/
-[tool.pyrefly]
-required-version = ">=1.4,<2.0"
-preset = "strict"
-project-includes = ["skill_sync.py", "tests"]
-python-version = "3.12"
-use-ignore-files = true
-check-unannotated-defs = true
-infer-return-types = "checked"
-permissive-ignores = false
-min-severity = "warn"               # warnings also produce a non-zero exit
-
-[tool.pyrefly.errors]
-# Check typed code strictly without requiring annotations (mirrors ruff ANN ignore).
-implicit-any-parameter = false
-no-any-return = "error"
-redundant-cast = "error"
-unused-ignore = "error"
-
-[[tool.pyrefly.sub-config]]
-matches = "tests/**"
-
-[tool.pyrefly.sub-config.errors]
-implicit-any = "ignore"             # fixtures/mocks are often untyped
-
-[tool.pytest.ini_options]
-minversion = "9.0"
-pythonpath = ["."]
-testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers"]
+[tool.uv]
+package = false
+exclude-newer = "3 days"
+index-strategy = "first-index"

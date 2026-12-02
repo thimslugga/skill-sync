@@ -1,0 +1,31 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+#:tombi toml-version = "v1.1.0"
+
+fail_fast = true
+default_install_hook_types = ["pre-push"]
+
+[update]
+cooldown_days = 3
+freeze = true
+
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.17.6"  # Ruff version.
+hooks = [
+  { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"] },
+  { id = "ruff-format", types_or = ["python", "pyi", "markdown"] },
+]
+
+[[repos]]
+repo = "https://github.com/crate-ci/typos"
+rev = "276087d9a4f06398b3e04825487805e2d7375888"  # frozen: v1.52.2
+hooks = [{ id = "typos" }]
+
+[[repos]]
+repo = "https://github.com/tombi-toml/tombi-pre-commit"
+rev = "1066584123cce44a99b4818c2b2c4a7e732ff8e9"  # frozen: v1.11.3
+hooks = [
+  { id = "tombi-format", args = ["--offline"], files = '\.toml$' },
+]

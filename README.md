@@ -193,8 +193,8 @@ uv sync                  # install dev dependencies
 uv run pytest            # tests
 uv run ruff check . && uv run ruff format --check .
 uv run pyrefly check     # type check
-just check               # lint, format check, types and tests together
-just dry-run             # dry run against config.example.toml
+uv run just check        # lint, format check, types and tests together
+uv run just dry-run      # dry run against config.example.toml
 ```
 
 Tests are in `tests/test_skill_sync.py`. They call `main([...])` against a
