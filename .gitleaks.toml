@@ -1,0 +1,4 @@
+title = "skill-sync secret scanning"
+
+[extend]
+useDefault = true
