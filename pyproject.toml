@@ -19,6 +19,7 @@ dev = [
   "ruff>=0.17,<0.18",
   "rumdl>=0.3,<0.4",
   "tombi==1.11.3",
+  "vale>=3.28.1.0",
 ]
 
 # Docs: https://pyrefly.org/en/docs/configuration/
